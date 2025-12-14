@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+        content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Cricket Reflex Arena — Neon Stadium</title>
+  <style>
+    :root{
+      --bg0:#060914;
+      --bg1:#0a1230;
+      --neon:#39ffcc;
+      --neon2:#7c5cff;
+      --warn:#ffcc33;
+      --good:#33ff88;
+      --bad:#ff4d6d;
+      --text:#eaf2ff;
+      --muted:#9db1d6;
+      --glass: rgba(20, 28, 58, 0.55);
+      --glass2: rgba(8, 12, 28, 0.55);
+      --shadow: rgba(0,0,0,0.55);
+      --pad: 14px;
+      --r: 18px;
+    }
+    *{ box-sizing:border-box; }
+    html,body{
+      height:100%; margin:0; overflow:hidden;
+      background: radial-gradient(1200px 900px at 50% 15%, #0e2a57 0%, var(--bg1) 35%, var(--bg0) 85%);
+      color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    }
+    #app{ position:fixed; inset:0; }
+    canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+    .hud{
+      position:absolute;
+      inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
+      padding: calc(var(--pad) + 6px) var(--pad) 0 var(--pad);
+      pointer-events:none;
+    }
+    .hudRow{ display:flex; gap:10px; align-items:center; justify-content:space-between; }
+    .chip{
+      display:flex; gap:8px; align-items:center;
+      padding:10px 12px;
+      background: linear-gradient(180deg, var(--glass), var(--glass2));
+      border: 1px solid rgba(57,255,204,0.18);
+      border-radius: 999px;
+      box-shadow: 0 10px 30px var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      pointer-events:auto;
+      user-select:none;
+    }
+    .chip b{ font-weight:900; letter-spacing:0.2px; }
+    .chip small{ color:var(--muted); font-weight:700; letter-spacing:0.2px; }
+    .chip .dot{
+      width:9px; height:9px; border-radius:50%;
+      background: var(--neon);
+      box-shadow: 0 0 12px rgba(57,255,204,0.85);
+    }
+
+    .bigScore{
+      margin-top:10px;
+      display:flex; gap:10px; align-items:stretch; justify-content:space-between;
+      pointer-events:none;
+    }
+    .panel{
+      flex:1;
+      padding:12px 12px;
+      background: linear-gradient(180deg, rgba(18,25,55,0.62), rgba(6,10,24,0.55));
+      border: 1px solid rgba(124,92,255,0.28);
+      border-radius: var(--r);
+      box-shadow: 0 20px 45px var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow:hidden;
+    }
+    .panel h3{
+      margin:0; font-size:12px; letter-spacing:0.22em; text-transform:uppercase; color:rgba(234,242,255,0.72);
+    }
+    .panel .val{
+      margin-top:6px; font-size:22px; font-weight:950; letter-spacing:0.5px;
+      text-shadow: 0 0 18px rgba(57,255,204,0.25);
+    }
+    .panel .sub{ margin-top:2px; font-size:12px; color:var(--muted); font-weight:700; }
+
+    .streakWrap{ margin-top:10px; pointer-events:none; }
+    .streakBar{
+      height:12px; border-radius:999px;
+      background: rgba(255,255,255,0.08);
+      border:1px solid rgba(57,255,204,0.14);
+      overflow:hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .streakFill{
+      height:100%; width:0%;
+      background: linear-gradient(90deg, rgba(57,255,204,0.2), rgba(57,255,204,0.9), rgba(124,92,255,0.8));
+      box-shadow: 0 0 18px rgba(57,255,204,0.5);
+      border-radius:999px;
+      transition: width 120ms linear;
+    }
+    .streakMeta{
+      margin-top:6px;
+      display:flex; justify-content:space-between; gap:10px;
+      font-size:12px; color:rgba(234,242,255,0.7);
+      flex-wrap:wrap;
+    }
+
+    .bottom{
+      position:absolute;
+      inset: auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      padding: 0 var(--pad) calc(var(--pad) + 6px) var(--pad);
+      display:flex; flex-direction:column; gap:10px;
+    }
+    .tapZone{
+      height: 84px;
+      border-radius: 22px;
+      background:
+        radial-gradient(800px 200px at 50% 30%, rgba(57,255,204,0.25) 0%, rgba(57,255,204,0.08) 35%, rgba(124,92,255,0.10) 70%, rgba(0,0,0,0.0) 100%),
+        linear-gradient(180deg, rgba(15,22,52,0.72), rgba(7,10,24,0.72));
+      border: 1px solid rgba(57,255,204,0.22);
+      box-shadow: 0 18px 45px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(124,92,255,0.18);
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 0 16px;
+      user-select:none;
+      touch-action: manipulation;
+    }
+    .tapLeft{ display:flex; gap:10px; align-items:center; }
+    .pill{
+      width:46px; height:46px; border-radius:16px;
+      background: linear-gradient(180deg, rgba(57,255,204,0.22), rgba(57,255,204,0.06));
+      border:1px solid rgba(57,255,204,0.26);
+      box-shadow: 0 0 18px rgba(57,255,204,0.25);
+      display:grid; place-items:center;
+      font-weight:900;
+    }
+    .tapTitle{ display:flex; flex-direction:column; line-height:1.05; }
+    .tapTitle b{ font-size:16px; letter-spacing:0.4px; }
+    .tapTitle span{ font-size:12px; color:rgba(234,242,255,0.72); }
+    .tapBtn{
+      pointer-events:auto;
+      border:none;
+      height:54px;
+      padding: 0 18px;
+      border-radius: 18px;
+      font-weight:950;
+      letter-spacing:0.8px;
+      color: #07101a;
+      background: linear-gradient(90deg, rgba(57,255,204,1), rgba(124,92,255,1));
+      box-shadow: 0 18px 35px rgba(124,92,255,0.24), 0 0 22px rgba(57,255,204,0.25);
+      cursor:pointer;
+      touch-action: manipulation;
+    }
+    .tapBtn:active{ transform: translateY(1px) scale(0.995); }
+
+    .toast{
+      position:absolute;
+      left:50%;
+      bottom: 128px;
+      transform: translateX(-50%);
+      padding:10px 14px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.45);
+      border:1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 18px 45px rgba(0,0,0,0.6);
+      font-weight:950;
+      letter-spacing:1px;
+      opacity:0;
+      transition: opacity 120ms ease, transform 220ms ease;
+      pointer-events:none;
+      text-transform:uppercase;
+      backdrop-filter: blur(10px);
+    }
+    .toast.show{ opacity:1; transform: translateX(-50%) translateY(-6px); }
+
+    .modalBackdrop{
+      position:absolute; inset:0;
+      background: rgba(0,0,0,0.55);
+      display:none; align-items:center; justify-content:center;
+      padding: 16px;
+      backdrop-filter: blur(6px);
+    }
+    .modal{
+      width:min(520px, 100%);
+      border-radius: 26px;
+      padding: 16px;
+      background: linear-gradient(180deg, rgba(15,22,52,0.82), rgba(6,10,24,0.78));
+      border: 1px solid rgba(57,255,204,0.22);
+      box-shadow: 0 28px 80px rgba(0,0,0,0.7);
+    }
+    .modal h2{ margin:6px 0 0 0; font-size:20px; }
+    .modal p{ margin:6px 0 0 0; color:rgba(234,242,255,0.72); }
+    .modalGrid{
+      margin-top:12px;
+      display:grid; grid-template-columns: 1fr 1fr; gap:10px;
+    }
+    .mItem{
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(124,92,255,0.25);
+    }
+    .mItem .k{ font-size:11px; letter-spacing:0.22em; text-transform:uppercase; color:rgba(234,242,255,0.62); }
+    .mItem .v{ margin-top:6px; font-weight:950; font-size:18px; }
+    .modalActions{ margin-top:14px; display:flex; gap:10px; }
+    .btnGhost{
+      flex:1; height:46px; border-radius:16px;
+      background: rgba(255,255,255,0.07);
+      color: rgba(234,242,255,0.92);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-weight:950; cursor:pointer;
+    }
+    .btnPrimary{
+      flex:1; height:46px; border-radius:16px;
+      border:none; font-weight:950; letter-spacing:0.6px; cursor:pointer;
+      color:#07101a;
+      background: linear-gradient(90deg, rgba(57,255,204,1), rgba(124,92,255,1));
+      box-shadow: 0 18px 35px rgba(57,255,204,0.18);
+    }
+    .badgeLive{
+      display:inline-flex; gap:8px; align-items:center;
+      padding: 6px 10px; border-radius:999px;
+      background: rgba(57,255,204,0.10);
+      border: 1px solid rgba(57,255,204,0.22);
+      font-size:12px; color: rgba(234,242,255,0.85);
+      margin-top:10px;
+    }
+    .badgeLive i{
+      width:8px; height:8px; border-radius:50%;
+      background: var(--neon);
+      box-shadow: 0 0 14px rgba(57,255,204,0.8);
+      display:inline-block;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <canvas id="c"></canvas>
+
+    <div class="hud">
+      <div class="hudRow">
+        <div class="chip">
+          <span class="dot"></span>
+          <small>SESSION</small>
+          <b id="sessionName">Night League</b>
+        </div>
+
+        <div class="chip">
+          <small>LIVE RANK</small>
+          <b id="rankText">#—</b>
+        </div>
+      </div>
+
+      <div class="bigScore">
+        <div class="panel">
+          <h3>Time</h3>
+          <div class="val" id="timeText">05:00</div>
+          <div class="sub">Leaderboard locks at end</div>
+        </div>
+        <div class="panel">
+          <h3>Score</h3>
+          <div class="val" id="scoreText">0</div>
+          <div class="sub"><span id="multText">x1.00</span> multiplier</div>
+        </div>
+      </div>
+
+      <div class="streakWrap">
+        <div class="streakBar"><div class="streakFill" id="streakFill"></div></div>
+        <div class="streakMeta">
+          <div>Streak: <b id="streakText">0</b></div>
+          <div>Perfect: <b id="perfectText">0</b></div>
+          <div>Perfect%: <b id="perfectPctText">0%</b></div>
+          <div>Ball: <b id="ballTypeText">—</b></div>
+        </div>
+      </div>
+
+      <div class="badgeLive">
+        <i></i><span>Difficulty ramps + delivery types (seeded demo)</span>
+      </div>
+    </div>
+
+    <div class="toast" id="toast">PERFECT</div>
+
+    <div class="bottom">
+      <div class="tapZone" id="tapZone">
+        <div class="tapLeft">
+          <div class="pill">🏏</div>
+          <div class="tapTitle">
+            <b>Tap to Hit</b>
+            <span>Perfect window is tight (skill)</span>
+          </div>
+        </div>
+        <button class="tapBtn" id="tapBtn">TAP</button>
+      </div>
+    </div>
+
+    <div class="modalBackdrop" id="modalBackdrop">
+      <div class="modal">
+        <h2>Session Complete</h2>
+        <p>Your run is submitted. (Wire to server leaderboard next.)</p>
+        <div class="modalGrid">
+          <div class="mItem"><div class="k">Score</div><div class="v" id="mScore">0</div></div>
+          <div class="mItem"><div class="k">Rank</div><div class="v" id="mRank">#—</div></div>
+          <div class="mItem"><div class="k">Perfect Hits</div><div class="v" id="mPerfect">0</div></div>
+          <div class="mItem"><div class="k">Best Streak</div><div class="v" id="mStreak">0</div></div>
+        </div>
+        <div class="modalActions">
+          <button class="btnGhost" id="btnClose">Close</button>
+          <button class="btnPrimary" id="btnPlayAgain">Next Session</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Telegram WebApp (safe outside Telegram too)
+    const TG = window.Telegram?.WebApp;
+    try {
+      if (TG) { TG.ready(); TG.expand(); TG.disableVerticalSwipes?.(); TG.setHeaderColor?.("#061022"); }
+    } catch {}
+
+    // Canvas HiDPI
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d", { alpha: true });
+
+    // UI refs
+    const elTime = document.getElementById("timeText");
+    const elScore = document.getElementById("scoreText");
+    const elRank = document.getElementById("rankText");
+    const elMult = document.getElementById("multText");
+    const elStreak = document.getElementById("streakText");
+    const elPerfect = document.getElementById("perfectText");
+    const elPerfectPct = document.getElementById("perfectPctText");
+    const elBallType = document.getElementById("ballTypeText");
+    const elStreakFill = document.getElementById("streakFill");
+    const toast = document.getElementById("toast");
+    const tapZone = document.getElementById("tapZone");
+    const tapBtn = document.getElementById("tapBtn");
+
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const mScore = document.getElementById("mScore");
+    const mRank = document.getElementById("mRank");
+    const mPerfect = document.getElementById("mPerfect");
+    const mStreak = document.getElementById("mStreak");
+    document.getElementById("btnClose").onclick = () => modalBackdrop.style.display = "none";
+    document.getElementById("btnPlayAgain").onclick = () => { modalBackdrop.style.display = "none"; restart(); };
+
+    // ---- Helpers
+    function lerp(a,b,t){ return a + (b-a)*t; }
+    function clamp01(t){ return Math.max(0, Math.min(1,t)); }
+    function fmtTime(ms){
+      ms = Math.max(0, ms|0);
+      const s = Math.floor(ms/1000);
+      const m = Math.floor(s/60);
+      const ss = String(s%60).padStart(2,"0");
+      return `${String(m).padStart(2,"0")}:${ss}`;
+    }
+
+    // ---- Deterministic RNG (seeded)
+    // In real version: seed comes from server session (same for everyone).
+    function mulberry32(seed){
+      let a = seed >>> 0;
+      return function(){
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    // ---- Game state (still UI demo; server-authoritative comes later)
+    const state = {
+      w:0,h:0,dpr:1,
+      running:true,
+      sessionLenMs: 5*60*1000,
+      remainingMs: 5*60*1000,
+
+      score:0,
+      streak:0,
+      bestStreak:0,
+      perfect:0,
+      hits:0, // total swings registered (incl miss if you want later)
+      mult:1.0,
+
+      ball:null,
+      ballIndex:0,
+      rng:null,
+      seed: 123456789, // replace with server session seed
+
+      pitch:{x:0,y:0,w:0,h:0},
+      ring:{x:0,y:0,r:0},
+
+      particles:[],
+      flash:0,
+      shake:0,
+      fakeRank:null
+    };
+
+    function resize(){
+      const dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
+      const w = Math.floor(window.innerWidth);
+      const h = Math.floor(window.innerHeight);
+      canvas.width = Math.floor(w*dpr);
+      canvas.height = Math.floor(h*dpr);
+      canvas.style.width = w+"px";
+      canvas.style.height = h+"px";
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      state.w=w; state.h=h; state.dpr=dpr;
+      layout();
+    }
+    window.addEventListener("resize", resize, {passive:true});
+
+    function layout(){
+      const w=state.w, h=state.h;
+      const pitchW = Math.min(420, w * 0.78);
+      const pitchH = Math.min(520, h * 0.64);
+      const pitchX = (w - pitchW) / 2;
+      const pitchY = Math.max(72, h * 0.16);
+      state.pitch = { x:pitchX, y:pitchY, w:pitchW, h:pitchH };
+
+      const ringX = w/2;
+      const ringY = pitchY + pitchH*0.80;
+      const ringR = Math.max(34, Math.min(56, w*0.07));
+      state.ring = { x:ringX, y:ringY, r:ringR };
+    }
+
+    // ---- Difficulty windows (BASE). We tighten slightly as speed ramps.
+    const BASE_PERFECT = 22; // ms
+    const BASE_GOOD    = 60;
+    const BASE_OK      = 95;
+
+    function currentWindows(){
+      const progress = 1 - (state.remainingMs / state.sessionLenMs); // 0..1
+      // Tighten a bit as session progresses (not insane, just enough)
+      const tighten = lerp(1.0, 0.82, clamp01(progress));
+      return {
+        perfect: Math.max(14, Math.round(BASE_PERFECT * tighten)),
+        good:    Math.max(40, Math.round(BASE_GOOD    * tighten)),
+        ok:      Math.max(70, Math.round(BASE_OK      * tighten))
+      };
+    }
+
+    // ---- Delivery types (deterministic selection)
+    // Keep these skill-based and consistent across users (same seed).
+    const DELIVERIES = [
+      { name: "NORMAL", speedMul: 1.00, jitterMs: 0 },
+      { name: "YORKER", speedMul: 0.86, jitterMs: -10 },  // faster, demands late precision
+      { name: "SLOWER", speedMul: 1.22, jitterMs: +16 },  // bait early taps
+      { name: "CUTTER", speedMul: 0.96, jitterMs: +6 }
+    ];
+
+    function pickDelivery(){
+      // Weighted: most normal, some yorkers, some slower balls
+      const r = state.rng();
+      if (r < 0.58) return DELIVERIES[0];     // normal
+      if (r < 0.78) return DELIVERIES[3];     // cutter
+      if (r < 0.90) return DELIVERIES[2];     // slower
+      return DELIVERIES[1];                   // yorker
+    }
+
+    function spawnBall(){
+      const p = state.pitch;
+
+      // Visual only: small line variation. In real version, use server lane.
+      const startX = p.x + p.w * (0.36 + state.rng()*0.28);
+      const startY = p.y + p.h * 0.08;
+
+      const endX = state.ring.x + (state.rng() - 0.5) * (state.ring.r * 0.55);
+      const endY = state.ring.y;
+
+      // Speed ramps harder than before
+      const progress = 1 - (state.remainingMs / state.sessionLenMs);
+      const baseTravel = lerp(880, 430, clamp01(progress)); // ends FAST
+
+      const d = pickDelivery();
+      // A tiny deterministic jitter so players can't just memorize rhythm
+      const travelMs = Math.max(360, Math.round(baseTravel * d.speedMul + d.jitterMs));
+
+      const now = performance.now();
+      state.ball = {
+        startX, startY, endX, endY,
+        spawnT: now,
+        arriveT: now + travelMs,
+        hitRegistered: false,
+        type: d.name
+      };
+      state.ballIndex++;
+      elBallType.textContent = d.name;
+    }
+
+    function calcMultiplier(streak){
+      if (streak >= 10) return 2.25;
+      if (streak >= 8)  return 2.00;
+      if (streak >= 5)  return 1.50;
+      if (streak >= 3)  return 1.20;
+      return 1.00;
+    }
+
+    // ---- Feedback
+    function showToast(text){
+      toast.textContent = text;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=>toast.classList.remove("show"), 520);
+    }
+
+    function haptic(type, style){
+      try{
+        if (!TG?.HapticFeedback) return;
+        if (type==="impact") TG.HapticFeedback.impactOccurred(style||"light");
+        else if (type==="notification") TG.HapticFeedback.notificationOccurred(style||"success");
+      }catch{}
+    }
+
+    // ---- Particles
+    function burst(x,y,count,speed){
+      for(let i=0;i<count;i++){
+        const a = state.rng()*Math.PI*2;
+        const v = speed*(0.5 + state.rng()*0.9);
+        state.particles.push({
+          x,y,
+          vx: Math.cos(a)*v,
+          vy: Math.sin(a)*v,
+          life: 360 + state.rng()*260,
+          born: performance.now(),
+          r: 1.4 + state.rng()*2.4
+        });
+      }
+    }
+
+    // ---- Tap logic
+    function onTap(){
+      if (!state.running) return;
+      if (!state.ball || state.ball.hitRegistered) return;
+
+      const now = performance.now();
+      const delta = now - state.ball.arriveT; // 0 = perfect
+      const abs = Math.abs(delta);
+      const W = currentWindows();
+
+      let label = "MISS";
+      let pts = 0;
+
+      // Increase penalty slightly on very fast balls (keeps skill ceiling)
+      const speedFactor = clamp01((900 - (state.ball.arriveT - state.ball.spawnT)) / 600); // ~0..1
+      const missPenalty = Math.round(8 + 10*speedFactor);
+
+      state.hits++;
+
+      if (abs <= W.perfect){
+        label = "PERFECT";
+        pts = 110; // slightly higher base; perfect is rarer now
+        state.perfect++;
+        state.streak++;
+        state.flash = 1;
+        state.shake = 10;
+        haptic("impact","heavy");
+        burst(state.ring.x, state.ring.y, 24, 2.9);
+      } else if (abs <= W.good){
+        label = "GOOD";
+        pts = 65;
+        state.streak++;
+        haptic("impact","medium");
+        burst(state.ring.x, state.ring.y, 15, 2.2);
+      } else if (abs <= W.ok){
+        label = (delta < 0) ? "EARLY" : "LATE";
+        pts = 18;
+        // small punishment so sloppy play doesn't dominate
+        state.streak = Math.max(0, state.streak - 1);
+        haptic("impact","light");
+        burst(state.ring.x, state.ring.y, 10, 1.6);
+      } else {
+        label = "MISS";
+        pts = 0;
+        state.streak = 0;
+        // small score penalty for missing fast balls (prevents spam-tapping)
+        state.score = Math.max(0, state.score - missPenalty);
+        haptic("notification","error");
+      }
+
+      state.bestStreak = Math.max(state.bestStreak, state.streak);
+      state.mult = calcMultiplier(state.streak);
+
+      state.score += Math.floor(pts * state.mult);
+
+      showToast(label);
+      state.ball.hitRegistered = true;
+
+      syncHud();
+
+      // next ball
+      setTimeout(()=>spawnBall(), 140);
+    }
+
+    function syncHud(){
+      elTime.textContent = fmtTime(state.remainingMs);
+      elScore.textContent = String(state.score);
+      elStreak.textContent = String(state.streak);
+      elPerfect.textContent = String(state.perfect);
+      elMult.textContent = `x${state.mult.toFixed(2)}`;
+
+      const pct = state.hits > 0 ? Math.round((state.perfect/state.hits)*100) : 0;
+      elPerfectPct.textContent = `${pct}%`;
+
+      const barPct = Math.min(100, (state.streak / 12) * 100);
+      elStreakFill.style.width = barPct + "%";
+
+      // placeholder rank (replace with server rank)
+      state.fakeRank = Math.max(1, Math.floor(220 - state.score / 140));
+      elRank.textContent = `#${state.fakeRank}`;
+    }
+
+    // ---- Drawing
+    function roundRect(x,y,w,h,r){
+      r = Math.min(r, w/2, h/2);
+      ctx.beginPath();
+      ctx.moveTo(x+r, y);
+      ctx.arcTo(x+w, y, x+w, y+h, r);
+      ctx.arcTo(x+w, y+h, x, y+h, r);
+      ctx.arcTo(x, y+h, x, y, r);
+      ctx.arcTo(x, y, x+w, y, r);
+      ctx.closePath();
+    }
+
+    function drawBackground(now){
+      const w=state.w, h=state.h;
+
+      // stadium light glows
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      for(let i=0;i<5;i++){
+        const x = (w*(0.15 + i*0.18)) + Math.sin(now/800 + i)*6;
+        const y = h*0.12 + Math.cos(now/900 + i)*4;
+        const r = 140;
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0, "rgba(57,255,204,0.18)");
+        g.addColorStop(0.55, "rgba(124,92,255,0.10)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+
+      // stars (cheap)
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      for(let i=0;i<80;i++){
+        const x = (i*97) % w;
+        const y = (i*53) % (h*0.4);
+        ctx.fillStyle = "rgba(234,242,255,0.9)";
+        ctx.fillRect(x, y, 1, 1);
+      }
+      ctx.restore();
+    }
+
+    function drawPitch(){
+      const p=state.pitch;
+      ctx.save();
+
+      const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y+p.h);
+      g.addColorStop(0, "rgba(12,18,42,0.0)");
+      g.addColorStop(0.15, "rgba(12,18,42,0.55)");
+      g.addColorStop(1, "rgba(6,10,24,0.72)");
+      ctx.fillStyle = g;
+      roundRect(p.x, p.y, p.w, p.h, 24);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(124,92,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = "rgba(124,92,255,0.35)";
+      ctx.shadowBlur = 12;
+      roundRect(p.x+1, p.y+1, p.w-2, p.h-2, 24);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = "rgba(57,255,204,0.22)";
+      ctx.lineWidth = 1.5;
+      const cx = p.x + p.w/2;
+      ctx.beginPath();
+      ctx.moveTo(cx - p.w*0.11, p.y + p.h*0.12);
+      ctx.lineTo(cx - p.w*0.18, p.y + p.h*0.92);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + p.w*0.11, p.y + p.h*0.12);
+      ctx.lineTo(cx + p.w*0.18, p.y + p.h*0.92);
+      ctx.stroke();
+
+      // stumps
+      const sx = cx, sy = p.y + p.h*0.12;
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = "rgba(234,242,255,0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx-10, sy); ctx.lineTo(sx-10, sy+24);
+      ctx.moveTo(sx, sy);    ctx.lineTo(sx, sy+26);
+      ctx.moveTo(sx+10, sy); ctx.lineTo(sx+10, sy+24);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawRing(now){
+      const r=state.ring;
+      const pulse = 0.5 + 0.5*Math.sin(now/280);
+      const glow = 10 + pulse*12;
+
+      const W = currentWindows();
+      // Visualize perfect arc size based on window tightness (smaller = harder)
+      const arc = lerp(0.50, 0.28, clamp01((BASE_PERFECT - W.perfect) / (BASE_PERFECT - 14)));
+
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+
+      // outer glow
+      ctx.strokeStyle = "rgba(57,255,204,0.35)";
+      ctx.lineWidth = 6;
+      ctx.shadowColor = "rgba(57,255,204,0.35)";
+      ctx.shadowBlur = glow;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke();
+
+      // perfect window marker
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(124,92,255,0.72)";
+      const ang = -Math.PI/2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r-2, ang-arc, ang+arc);
+      ctx.stroke();
+
+      // inner haze
+      const g = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, r.r);
+      g.addColorStop(0, "rgba(57,255,204,0.08)");
+      g.addColorStop(0.7, "rgba(124,92,255,0.06)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r+18, 0, Math.PI*2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawBall(now){
+      const b=state.ball;
+      if(!b) return;
+
+      const t = clamp01((now - b.spawnT) / (b.arriveT - b.spawnT));
+      const ease = t*t*(3 - 2*t);
+
+      const x = lerp(b.startX, b.endX, ease);
+      const y = lerp(b.startY, b.endY, ease);
+
+      // trail
+      ctx.save();
+      ctx.globalAlpha = 0.78;
+      ctx.strokeStyle = "rgba(57,255,204,0.25)";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "rgba(57,255,204,0.28)";
+      ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(b.startX, b.startY); ctx.lineTo(x, y); ctx.stroke();
+      ctx.restore();
+
+      // ball
+      ctx.save();
+      const radius = 6 + (1-ease)*3;
+      ctx.fillStyle = "rgba(234,242,255,0.95)";
+      ctx.shadowColor = "rgba(124,92,255,0.35)";
+      ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI*2); ctx.fill();
+
+      // seam
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,77,109,0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, y, radius*0.7, -0.9, 0.9); ctx.stroke();
+      ctx.restore();
+
+      // Auto-miss if it passes and player didn't tap
+      const W = currentWindows();
+      if(!b.hitRegistered && now > b.arriveT + W.ok + 140){
+        state.hits++;
+        state.streak = 0;
+        state.mult = calcMultiplier(state.streak);
+        // small penalty (discourage AFK)
+        state.score = Math.max(0, state.score - 6);
+        showToast("MISS");
+        b.hitRegistered = true;
+        syncHud();
+        setTimeout(()=>spawnBall(), 120);
+      }
+    }
+
+    function drawParticles(now){
+      const ps = state.particles;
+      if(!ps.length) return;
+      ctx.save();
+      for(let i=ps.length-1;i>=0;i--){
+        const p=ps[i];
+        const age = now - p.born;
+        if(age > p.life){ ps.splice(i,1); continue; }
+        const t = age/p.life;
+        p.x += p.vx; p.y += p.vy;
+        p.vx *= 0.98; p.vy *= 0.98;
+
+        const a = 1 - t;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = (i%3===0) ? "rgba(57,255,204,1)" : "rgba(124,92,255,1)";
+        ctx.shadowColor = "rgba(57,255,204,0.35)";
+        ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function applyShake(){
+      if(state.shake <= 0) return {dx:0,dy:0};
+      const s=state.shake;
+      state.shake *= 0.85;
+      if(state.shake < 0.2) state.shake = 0;
+      return { dx:(Math.random()-0.5)*s, dy:(Math.random()-0.5)*s };
+    }
+
+    // ---- Session end / restart
+    function endSession(){
+      syncHud();
+      mScore.textContent = String(state.score);
+      mRank.textContent = elRank.textContent;
+      mPerfect.textContent = String(state.perfect);
+      mStreak.textContent = String(state.bestStreak);
+      modalBackdrop.style.display = "flex";
+      try{ TG?.HapticFeedback?.notificationOccurred("success"); }catch{}
+    }
+
+    function restart(){
+      state.running = true;
+      state.remainingMs = state.sessionLenMs;
+      state.score=0;
+      state.streak=0;
+      state.bestStreak=0;
+      state.perfect=0;
+      state.hits=0;
+      state.mult=1.0;
+
+      state.particles.length=0;
+      state.flash=0;
+      state.shake=0;
+      state.fakeRank=null;
+      state.ball=null;
+      state.ballIndex=0;
+
+      // NEW seed per run (demo). In production: server provides same seed to all players.
+      state.seed = (Date.now() & 0xffffffff) ^ 0xA5A5A5A5;
+      state.rng = mulberry32(state.seed);
+
+      syncHud();
+      spawnBall();
+    }
+
+    // ---- Main loop
+    let lastT = performance.now();
+    function tick(now){
+      const dt = Math.min(40, now - lastT);
+      lastT = now;
+
+      if(state.running){
+        state.remainingMs -= dt;
+        if(state.remainingMs <= 0){
+          state.remainingMs = 0;
+          state.running = false;
+          endSession();
+        }
+      }
+
+      ctx.clearRect(0,0,state.w,state.h);
+
+      if(state.flash > 0){
+        state.flash *= 0.85;
+        if(state.flash < 0.01) state.flash = 0;
+      }
+
+      const {dx,dy} = applyShake();
+      ctx.save();
+      ctx.translate(dx,dy);
+
+      drawBackground(now);
+      drawPitch();
+      drawRing(now);
+      drawBall(now);
+      drawParticles(now);
+
+      if(state.flash > 0){
+        ctx.save();
+        ctx.globalAlpha = state.flash * 0.22;
+        ctx.fillStyle = "rgba(57,255,204,1)";
+        ctx.fillRect(0,0,state.w,state.h);
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      if(state.running && (now|0)%200 < 30) syncHud();
+      requestAnimationFrame(tick);
+    }
+
+    // ---- Input
+    tapBtn.addEventListener("click", onTap);
+    tapZone.addEventListener("pointerdown", (e)=>{ if(e.target!==tapBtn) onTap(); }, {passive:true});
+    document.addEventListener("touchmove", (e)=> e.preventDefault(), { passive:false });
+
+    // ---- Init
+    function init(){
+      resize();
+      // fixed initial seed so it feels consistent if you refresh (demo)
+      state.rng = mulberry32(state.seed);
+      syncHud();
+      spawnBall();
+      requestAnimationFrame(tick);
+    }
+    init();
+  </script>
+</body>
+</html>
